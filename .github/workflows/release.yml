@@ -5,19 +5,22 @@ on:
     tags:
       - "v*"
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   release:
     runs-on: windows-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: "10.0.x"
 
@@ -30,11 +33,13 @@ jobs:
 
       - name: Package artifacts
         shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
 
           # 1) Repo ZIP (solo file/cartelle utili)
-          $repoZip = "artifacts/feature-overrides-registry-${{ github.ref_name }}.zip"
+          $repoZip = "artifacts/feature-overrides-registry-$($env:REF_NAME).zip"
           $include = @(
             ".github",
             "scripts",
@@ -48,7 +53,7 @@ jobs:
           Compress-Archive -Path $include -DestinationPath $repoZip -Force
 
           # 2) Binari pubblicati
-          $binZip = "artifacts/FeatureOverridesSetter-win-x64-${{ github.ref_name }}.zip"
+          $binZip = "artifacts/FeatureOverridesSetter-win-x64-$($env:REF_NAME).zip"
           Compress-Archive -Path "release/win-x64/*" -DestinationPath $binZip -Force
 
           # 3) Copia script verifica con nome più comodo per l'utente
@@ -56,10 +61,12 @@ jobs:
 
       - name: Generate SHA256 checksums
         shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
           $files = @(
-            "artifacts/feature-overrides-registry-${{ github.ref_name }}.zip",
-            "artifacts/FeatureOverridesSetter-win-x64-${{ github.ref_name }}.zip",
+            "artifacts/feature-overrides-registry-$($env:REF_NAME).zip",
+            "artifacts/FeatureOverridesSetter-win-x64-$($env:REF_NAME).zip",
             "release/win-x64/FeatureOverridesSetter.exe",
             "artifacts/VERIFY.ps1"
           )
@@ -78,7 +85,7 @@ jobs:
           Get-Content $out
 
       - name: Create GitHub Release (auto notes)
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           generate_release_notes: true
           files: |
